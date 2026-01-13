@@ -2,9 +2,6 @@ export type RenovationLevel = 'economy' | 'standard' | 'premium';
 
 export interface QuoteResult {
   total: number;
-  materials: number;
-  labor: number;
-  management: number;
 }
 
 const RATES: Record<RenovationLevel, number> = {
@@ -17,16 +14,8 @@ export const calculateQuote = (area: number, level: RenovationLevel): QuoteResul
   const rate = RATES[level];
   const total = area * rate;
   
-  // Mock breakdown
-  const materials = total * 0.6;
-  const labor = total * 0.3;
-  const management = total * 0.1;
-
   return {
     total,
-    materials,
-    labor,
-    management,
   };
 };
 
