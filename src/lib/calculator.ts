@@ -19,6 +19,14 @@ export const calculateQuote = (area: number, level: RenovationLevel): QuoteResul
   };
 };
 
+export const calculateManagementFee = (projectTotal: number): number => {
+  if (projectTotal <= 0) return 0;
+  // Base fee for up to 10000 is 500
+  // For every additional 10000 (or part thereof), add 500
+  const units = Math.ceil(projectTotal / 10000);
+  return units * 500;
+};
+
 export const getLevelLabel = (level: RenovationLevel): string => {
   switch (level) {
     case 'economy': return '经济型';

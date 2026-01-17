@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { calculateQuote, getLevelLabel, RenovationLevel } from "@/lib/calculator";
+import { calculateQuote, calculateManagementFee, getLevelLabel, RenovationLevel } from "@/lib/calculator";
 import { saveQuote, getQuote, FullQuote } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,13 +37,16 @@ const Result = () => {
     ? JSON.parse(dataParam)
     : [];
 
-  const totalQuote = loadedQuote
-    ? loadedQuote.total_amount
+  const projectTotal = loadedQuote
+    ? loadedQuote.items.reduce((sum, item) => sum + item.amount, 0)
     : items.reduce((sum, item) => {
         const quantity = parseFloat(item.quantity);
         const quote = calculateQuote(quantity, item.level);
         return sum + quote.total;
       }, 0);
+
+  const managementFee = calculateManagementFee(projectTotal);
+  const totalQuote = projectTotal + managementFee;
 
   useEffect(() => {
     if (idParam) {
@@ -75,6 +78,7 @@ const Result = () => {
         amount: calculateQuote(parseFloat(item.quantity), item.level).total,
       }));
 
+      // Note: We are saving the GRAND TOTAL (including management fee) as the total_amount
       const savedQuote = await saveQuote(projectNameParam, totalQuote, itemsToSave);
       
       toast({
@@ -132,6 +136,9 @@ const Result = () => {
             <div className="text-4xl font-bold text-primary">
               {formatCurrency(totalQuote)}
             </div>
+            <div className="text-xs text-muted-foreground mt-2">
+              (含项目总价 {formatCurrency(projectTotal)} + 管理费 {formatCurrency(managementFee)})
+            </div>
           </div>
           <CardContent className="pt-6">
             <div className="flex justify-center items-center space-x-2 text-sm text-muted-foreground">
@@ -143,7 +150,19 @@ const Result = () => {
 
         {/* Project Info */}
         <div className="space-y-4">
-          <h3 className="text-sm font-medium text-muted-foreground px-1">项目明细</h3>
+          <h3 className="text-sm font-medium text-muted-foreground px-1">费用明细</h3>
+          
+          {/* Management Fee Item */}
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-border/50">
+            <div className="flex justify-between items-center">
+              <div className="font-medium text-base">工程管理费</div>
+              <div className="font-semibold text-primary">{formatCurrency(managementFee)}</div>
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              计费标准：每10000元项目总价收取500元
+            </div>
+          </div>
+
           <div className="space-y-3">
             {items.map((item, index) => {
               const itemTotal = calculateQuote(parseFloat(item.quantity), item.level).total;

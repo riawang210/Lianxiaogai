@@ -96,7 +96,7 @@ const Index = () => {
                 <FormItem>
                   <FormLabel>项目名称</FormLabel>
                   <FormControl>
-                    <Input placeholder="例如：阳光花园" className="bg-white border-0 h-12 shadow-sm" {...field} />
+                    <Input placeholder="例如：瑞虹新城二期5号1901" className="bg-white border-0 h-12 shadow-sm" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
