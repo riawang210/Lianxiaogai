@@ -14,7 +14,65 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      quote_items: {
+        Row: {
+          amount: number
+          id: string
+          level: string
+          name: string
+          quantity: number
+          quote_id: string | null
+          unit: string
+        }
+        Insert: {
+          amount: number
+          id?: string
+          level: string
+          name: string
+          quantity: number
+          quote_id?: string | null
+          unit: string
+        }
+        Update: {
+          amount?: number
+          id?: string
+          level?: string
+          name?: string
+          quantity?: number
+          quote_id?: string | null
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_items_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotes: {
+        Row: {
+          created_at: string | null
+          id: string
+          project_name: string
+          total_amount: number
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          project_name: string
+          total_amount: number
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          project_name?: string
+          total_amount?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

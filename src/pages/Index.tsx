@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Calculator, Plus, Trash2 } from "lucide-react";
+import { Calculator, Plus, Trash2, History } from "lucide-react";
 
 const projectItemSchema = z.object({
   name: z.string().min(1, "请输入项目名称"),
@@ -34,6 +34,7 @@ const projectItemSchema = z.object({
 });
 
 const formSchema = z.object({
+  project: z.string().min(1, "请输入项目名称"),
   items: z.array(projectItemSchema).min(1, "至少添加一个项目"),
 });
 
@@ -42,6 +43,7 @@ const Index = () => {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      project: "",
       items: [
         {
           name: "",
@@ -60,13 +62,23 @@ const Index = () => {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     const params = new URLSearchParams();
+    params.append("project", values.project);
     params.append("data", JSON.stringify(values.items));
     navigate(`/result?${params.toString()}`);
   }
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6 flex flex-col">
-      <div className="w-full max-w-md mx-auto space-y-8 mt-8 pb-20">
+      <div className="w-full max-w-md mx-auto space-y-8 mt-8 pb-20 relative">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute right-0 top-0"
+          onClick={() => navigate("/history")}
+        >
+          <History className="w-6 h-6 text-muted-foreground" />
+        </Button>
+
         <div className="space-y-2 text-center">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary mb-2">
             <Calculator className="w-6 h-6" />
@@ -77,6 +89,20 @@ const Index = () => {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="project"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>项目名称</FormLabel>
+                  <FormControl>
+                    <Input placeholder="例如：阳光花园" className="bg-white border-0 h-12 shadow-sm" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <div className="space-y-4">
               {fields.map((field, index) => (
                 <Card key={field.id} className="border-none shadow-sm bg-white overflow-hidden">

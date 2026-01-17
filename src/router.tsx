@@ -1,6 +1,7 @@
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import Result from "./pages/Result";
+import History from "./pages/History";
 
 export const routers = [
     {
@@ -12,6 +13,11 @@ export const routers = [
       path: "/result",
       name: 'result',
       element: <Result />,
+    },
+    {
+      path: "/history",
+      name: 'history',
+      element: <History />,
     },
     /* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */
     {

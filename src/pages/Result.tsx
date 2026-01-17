@@ -1,8 +1,11 @@
+import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { calculateQuote, getLevelLabel, RenovationLevel } from "@/lib/calculator";
+import { saveQuote, getQuote, FullQuote } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { ArrowLeft, CheckCircle2, Save } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface ProjectItem {
   name: string;
@@ -14,15 +17,84 @@ interface ProjectItem {
 const Result = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+  const [loadedQuote, setLoadedQuote] = useState<FullQuote | null>(null);
 
+  const idParam = searchParams.get("id");
   const dataParam = searchParams.get("data");
-  const items: ProjectItem[] = dataParam ? JSON.parse(dataParam) : [];
+  const projectNameParam = searchParams.get("project") || "未命名项目";
 
-  const totalQuote = items.reduce((sum, item) => {
-    const quantity = parseFloat(item.quantity);
-    const quote = calculateQuote(quantity, item.level);
-    return sum + quote.total;
-  }, 0);
+  // Parse items from URL or use loaded quote items
+  const items: ProjectItem[] = loadedQuote
+    ? loadedQuote.items.map((item) => ({
+        name: item.name,
+        quantity: item.quantity.toString(),
+        unit: item.unit,
+        level: item.level,
+      }))
+    : dataParam
+    ? JSON.parse(dataParam)
+    : [];
+
+  const totalQuote = loadedQuote
+    ? loadedQuote.total_amount
+    : items.reduce((sum, item) => {
+        const quantity = parseFloat(item.quantity);
+        const quote = calculateQuote(quantity, item.level);
+        return sum + quote.total;
+      }, 0);
+
+  useEffect(() => {
+    if (idParam) {
+      const loadQuote = async () => {
+        const quote = await getQuote(idParam);
+        if (quote) {
+          setLoadedQuote(quote);
+        } else {
+          toast({
+            title: "加载失败",
+            description: "找不到该报价记录",
+            variant: "destructive",
+          });
+        }
+      };
+      loadQuote();
+    }
+  }, [idParam, toast]);
+
+  const handleSave = async () => {
+    if (items.length === 0) return;
+    setSaving(true);
+    try {
+      const itemsToSave = items.map((item) => ({
+        name: item.name,
+        quantity: parseFloat(item.quantity),
+        unit: item.unit,
+        level: item.level,
+        amount: calculateQuote(parseFloat(item.quantity), item.level).total,
+      }));
+
+      const savedQuote = await saveQuote(projectNameParam, totalQuote, itemsToSave);
+      
+      toast({
+        title: "保存成功",
+        description: "报价已保存到历史记录",
+      });
+      
+      // Update URL to include ID to prevent duplicate saves
+      navigate(`/result?id=${savedQuote.id}`, { replace: true });
+    } catch (error) {
+      console.error(error);
+      toast({
+        title: "保存失败",
+        description: "请稍后重试",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("zh-CN", {
@@ -36,11 +108,19 @@ const Result = () => {
     <div className="min-h-screen bg-background p-4 md:p-6 pb-24">
       <div className="max-w-md mx-auto space-y-6 mt-4">
         {/* Header */}
-        <div className="flex items-center space-x-4 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="-ml-2">
-            <ArrowLeft className="h-6 w-6" />
-          </Button>
-          <h1 className="text-xl font-semibold">预估报价</h1>
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center space-x-4">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="-ml-2">
+              <ArrowLeft className="h-6 w-6" />
+            </Button>
+            <h1 className="text-xl font-semibold">预估报价</h1>
+          </div>
+          {!idParam && (
+            <Button variant="ghost" size="sm" onClick={handleSave} disabled={saving}>
+              <Save className="w-4 h-4 mr-2" />
+              {saving ? "保存中..." : "保存"}
+            </Button>
+          )}
         </div>
 
         {/* Main Result Card */}
