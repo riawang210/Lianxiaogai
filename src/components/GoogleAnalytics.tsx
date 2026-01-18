@@ -13,8 +13,12 @@ export const GoogleAnalytics = () => {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
     script.async = true;
     
-    script.onerror = () => {
+    script.onerror = (event) => {
+      // Prevent error from bubbling up to global handlers
+      event.preventDefault?.();
+      event.stopPropagation?.();
       console.warn('Google Analytics failed to load');
+      return true; // Indicates error was handled
     };
 
     document.head.appendChild(script);

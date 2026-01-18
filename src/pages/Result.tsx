@@ -7,6 +7,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft, CheckCircle2, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
+declare global {
+  interface Window {
+    gtag?: (command: string, action: string, params?: Record<string, unknown>) => void;
+  }
+}
+
 interface ProjectItem {
   name: string;
   quantity: string;
@@ -89,8 +95,8 @@ const Result = () => {
       const savedQuote = await saveQuote(projectNameParam, totalQuote, itemsToSave);
       
       // Report GA event
-      if (typeof window !== 'undefined' && (window as any).gtag) {
-        (window as any).gtag('event', 'save_quote', {
+      if (typeof window !== 'undefined' && window.gtag) {
+        window.gtag('event', 'save_quote', {
           event_category: 'engagement',
           event_label: projectNameParam,
           value: totalQuote
