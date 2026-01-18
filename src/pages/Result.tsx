@@ -34,7 +34,14 @@ const Result = () => {
         level: item.level,
       }))
     : dataParam
-    ? JSON.parse(dataParam)
+    ? (() => {
+        try {
+          return JSON.parse(dataParam);
+        } catch (e) {
+          console.error("Failed to parse data param:", e);
+          return [];
+        }
+      })()
     : [];
 
   const projectTotal = loadedQuote
