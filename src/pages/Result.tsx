@@ -88,6 +88,15 @@ const Result = () => {
       // Note: We are saving the GRAND TOTAL (including management fee) as the total_amount
       const savedQuote = await saveQuote(projectNameParam, totalQuote, itemsToSave);
       
+      // Report GA event
+      if (typeof window !== 'undefined' && (window as any).gtag) {
+        (window as any).gtag('event', 'save_quote', {
+          event_category: 'engagement',
+          event_label: projectNameParam,
+          value: totalQuote
+        });
+      }
+
       toast({
         title: "保存成功",
         description: "报价已保存到历史记录",
