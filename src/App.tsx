@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider} from "react-router-dom";
 import { routers } from "./router";
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 
 const queryClient = new QueryClient();
 
@@ -14,6 +15,7 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <GoogleAnalytics />
         <RouterProvider router={router} />
       </TooltipProvider>
     </QueryClientProvider>
