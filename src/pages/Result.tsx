@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
+import { usePostHog } from "posthog-js/react";
 import { calculateQuote, calculateManagementFee, getLevelLabel, RenovationLevel } from "@/lib/calculator";
 import { saveQuote, getQuote, FullQuote } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ const Result = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const posthog = usePostHog();
   const [saving, setSaving] = useState(false);
   const [loadedQuote, setLoadedQuote] = useState<FullQuote | null>(null);
 
@@ -102,6 +104,13 @@ const Result = () => {
           value: totalQuote
         });
       }
+
+      // Report PostHog event
+      posthog?.capture('save_quote', {
+        project_name: projectNameParam,
+        total_amount: totalQuote,
+        items_count: items.length
+      });
 
       toast({
         title: "保存成功",
