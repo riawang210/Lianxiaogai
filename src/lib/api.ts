@@ -87,3 +87,23 @@ export const getHistory = async (): Promise<SavedQuote[]> => {
   if (error) throw error;
   return data;
 };
+
+export interface AnalyzeDemandResult {
+  keywords: string[];
+}
+
+export const analyzeDemand = async (demand: string): Promise<AnalyzeDemandResult> => {
+  const { data, error } = await supabase.functions.invoke("analyze-demand", {
+    body: { demand },
+  });
+
+  if (error) {
+    throw new Error(error.message || "需求解析失败");
+  }
+
+  if (data.error) {
+    throw new Error(data.error);
+  }
+
+  return data as AnalyzeDemandResult;
+};

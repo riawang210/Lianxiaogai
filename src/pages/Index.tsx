@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
@@ -12,6 +13,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -20,7 +22,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Calculator, Plus, Trash2, History } from "lucide-react";
+import { Calculator, Plus, Trash2, History, Sparkles, Loader2, Check } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { analyzeDemand } from "@/lib/api";
 
 const projectItemSchema = z.object({
   name: z.string().min(1, "请输入项目名称"),
@@ -40,6 +44,11 @@ const formSchema = z.object({
 
 const Index = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [demand, setDemand] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [keywords, setKeywords] = useState<string[]>([]);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -55,10 +64,61 @@ const Index = () => {
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
+
+  const handleAnalyzeDemand = async () => {
+    if (!demand.trim()) {
+      toast({
+        title: "请输入需求",
+        description: "请描述您的装修需求",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setAnalyzing(true);
+    setKeywords([]);
+
+    try {
+      const result = await analyzeDemand(demand);
+      setKeywords(result.keywords);
+      toast({
+        title: "解析成功",
+        description: `已识别 ${result.keywords.length} 个装修项目`,
+      });
+    } catch (error) {
+      toast({
+        title: "解析失败",
+        description: error instanceof Error ? error.message : "请稍后重试",
+        variant: "destructive",
+      });
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleApplyKeywords = () => {
+    if (keywords.length === 0) return;
+
+    // Replace all items with new ones based on keywords
+    const newItems = keywords.map((keyword) => ({
+      name: keyword,
+      quantity: "",
+      unit: "m²",
+      level: "standard" as const,
+    }));
+
+    replace(newItems);
+    setKeywords([]);
+    
+    toast({
+      title: "已应用",
+      description: `已生成 ${keywords.length} 个项目模块`,
+    });
+  };
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     const params = new URLSearchParams();
@@ -102,6 +162,68 @@ const Index = () => {
                 </FormItem>
               )}
             />
+
+            {/* AI 需求解析模块 */}
+            <Card className="border-none shadow-sm bg-gradient-to-br from-primary/5 to-primary/10 overflow-hidden">
+              <CardContent className="p-4 space-y-4">
+                <div className="flex items-center space-x-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <h3 className="text-sm font-medium text-primary">AI 需求解析</h3>
+                </div>
+                
+                <Textarea
+                  placeholder="请描述您的装修需求，例如：我厨房装修比较老了，地板有几块破损，需要局部改造。"
+                  className="bg-white/80 border-0 min-h-[80px] resize-none"
+                  value={demand}
+                  onChange={(e) => setDemand(e.target.value)}
+                />
+                
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={handleAnalyzeDemand}
+                  disabled={analyzing || !demand.trim()}
+                >
+                  {analyzing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      解析中...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      AI 解析需求
+                    </>
+                  )}
+                </Button>
+
+                {/* 解析结果展示 */}
+                {keywords.length > 0 && (
+                  <div className="space-y-3 pt-2">
+                    <div className="text-xs text-muted-foreground">已识别的装修项目：</div>
+                    <div className="flex flex-wrap gap-2">
+                      {keywords.map((keyword, index) => (
+                        <span
+                          key={index}
+                          className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-primary/10 text-primary"
+                        >
+                          {keyword}
+                        </span>
+                      ))}
+                    </div>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      onClick={handleApplyKeywords}
+                    >
+                      <Check className="w-4 h-4 mr-2" />
+                      应用到项目
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
             <div className="space-y-4">
               {fields.map((field, index) => (
