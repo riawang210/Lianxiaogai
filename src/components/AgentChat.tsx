@@ -5,8 +5,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sparkles, Send, User, Bot, Loader2, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchEventSource } from "@microsoft/fetch-event-source";
+
+// Supabase config - these are from the auto-generated client
+const SUPABASE_URL = "https://mwvuqkkixzidugmfwnna.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13dnVxa2tpeHppZHVnbWZ3bm5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgxMjI3NjEsImV4cCI6MjA4MzY5ODc2MX0.oSlQQr5JbyEOFiq4VetWOTwGd708PA8IcOKmjxelruM";
 
 interface Message {
   role: "user" | "assistant";
@@ -76,61 +78,68 @@ export const AgentChat = ({ onApplyKeywords }: AgentChatProps) => {
     setMessages(prev => [...prev, { role: "assistant", content: "" }]);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      await fetchEventSource(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-agent`, {
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/chat-agent`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
         },
         body: JSON.stringify({
           prompt: userMessage,
           session_id: sessionId
         }),
-        onmessage(event) {
-          if (!event.data) return;
-          
-          try {
-            const data = JSON.parse(event.data);
-            
-            // Handle session ID update
-            if (data.output?.session_id) {
-              setSessionId(data.output.session_id);
-            }
-
-            // Handle incremental text output
-            if (data.output?.text) {
-              setMessages(prev => {
-                const newMessages = [...prev];
-                const lastMessage = newMessages[newMessages.length - 1];
-                if (lastMessage.role === "assistant") {
-                  // For Bailian App API, text is usually the full text so far or delta depending on config
-                  // If incremental_output=true, it might be delta. Let's assume full text for safety or handle delta
-                  // Actually Bailian API with incremental_output=true returns full text in 'text' field usually? 
-                  // Let's check the response format carefully. 
-                  // If it's appending, we replace.
-                  lastMessage.content = data.output.text;
-                }
-                return newMessages;
-              });
-              
-              // Try to extract keywords from the accumulating text
-              extractKeywordsFromText(data.output.text);
-            }
-          } catch (e) {
-            console.error("Error parsing SSE data", e);
-          }
-        },
-        onclose() {
-          setIsLoading(false);
-        },
-        onerror(err) {
-          console.error("SSE Error:", err);
-          setIsLoading(false);
-          throw err; // Rethrow to stop retrying
-        }
       });
+
+      if (!response.ok) {
+        throw new Error("请求失败");
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("无法读取响应");
+      }
+
+      const decoder = new TextDecoder();
+      let fullText = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data:')) {
+            try {
+              const data = JSON.parse(line.slice(5).trim());
+              
+              // Handle session ID update
+              if (data.output?.session_id) {
+                setSessionId(data.output.session_id);
+              }
+
+              // Handle text output
+              if (data.output?.text) {
+                fullText = data.output.text;
+                setMessages(prev => {
+                  const newMessages = [...prev];
+                  const lastMessage = newMessages[newMessages.length - 1];
+                  if (lastMessage.role === "assistant") {
+                    lastMessage.content = fullText;
+                  }
+                  return [...newMessages];
+                });
+                
+                // Try to extract keywords
+                extractKeywordsFromText(fullText);
+              }
+            } catch (e) {
+              // Skip non-JSON lines
+            }
+          }
+        }
+      }
 
     } catch (error) {
       console.error("Chat error:", error);
@@ -139,6 +148,9 @@ export const AgentChat = ({ onApplyKeywords }: AgentChatProps) => {
         description: "请稍后重试",
         variant: "destructive",
       });
+      // Remove the empty assistant message on error
+      setMessages(prev => prev.slice(0, -1));
+    } finally {
       setIsLoading(false);
     }
   };
