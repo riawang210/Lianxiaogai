@@ -26,21 +26,19 @@ serve(async (req) => {
       );
     }
 
+    // Use non-streaming mode for reliability
     const response = await fetch(`https://dashscope.aliyuncs.com/api/v1/apps/${APP_ID}/completion`, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${ALIBABA_API_KEY}`,
         "Content-Type": "application/json",
-        "X-DashScope-SSE": "enable", // Enable SSE for streaming
       },
       body: JSON.stringify({
         input: { 
           prompt: prompt,
           session_id: session_id 
         },
-        parameters: {
-          incremental_output: true
-        },
+        parameters: {},
         debug: {}
       }),
     });
@@ -49,20 +47,24 @@ serve(async (req) => {
       const errorText = await response.text();
       console.error("Alibaba Cloud API error:", errorText);
       return new Response(
-        JSON.stringify({ error: "AI 服务暂时不可用" }),
+        JSON.stringify({ error: "AI 服务暂时不可用", details: errorText }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Forward the SSE stream directly to the client
-    return new Response(response.body, {
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
-      },
-    });
+    const data = await response.json();
+    
+    // Extract the response text and session_id
+    const outputText = data.output?.text || "";
+    const newSessionId = data.output?.session_id || session_id;
+
+    return new Response(
+      JSON.stringify({ 
+        text: outputText,
+        session_id: newSessionId
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
 
   } catch (error) {
     console.error("Edge function error:", error);

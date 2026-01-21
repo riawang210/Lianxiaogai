@@ -91,61 +91,37 @@ export const AgentChat = ({ onApplyKeywords }: AgentChatProps) => {
       });
 
       if (!response.ok) {
-        throw new Error("请求失败");
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "请求失败");
       }
 
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("无法读取响应");
+      const data = await response.json();
+      
+      // Update session ID if returned
+      if (data.session_id) {
+        setSessionId(data.session_id);
       }
 
-      const decoder = new TextDecoder();
-      let fullText = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n');
-
-        for (const line of lines) {
-          if (line.startsWith('data:')) {
-            try {
-              const data = JSON.parse(line.slice(5).trim());
-              
-              // Handle session ID update
-              if (data.output?.session_id) {
-                setSessionId(data.output.session_id);
-              }
-
-              // Handle text output
-              if (data.output?.text) {
-                fullText = data.output.text;
-                setMessages(prev => {
-                  const newMessages = [...prev];
-                  const lastMessage = newMessages[newMessages.length - 1];
-                  if (lastMessage.role === "assistant") {
-                    lastMessage.content = fullText;
-                  }
-                  return [...newMessages];
-                });
-                
-                // Try to extract keywords
-                extractKeywordsFromText(fullText);
-              }
-            } catch (e) {
-              // Skip non-JSON lines
-            }
+      // Update the assistant message with the response
+      if (data.text) {
+        setMessages(prev => {
+          const newMessages = [...prev];
+          const lastMessage = newMessages[newMessages.length - 1];
+          if (lastMessage.role === "assistant") {
+            lastMessage.content = data.text;
           }
-        }
+          return [...newMessages];
+        });
+        
+        // Try to extract keywords from the response
+        extractKeywordsFromText(data.text);
       }
 
     } catch (error) {
       console.error("Chat error:", error);
       toast({
         title: "发送失败",
-        description: "请稍后重试",
+        description: error instanceof Error ? error.message : "请稍后重试",
         variant: "destructive",
       });
       // Remove the empty assistant message on error
